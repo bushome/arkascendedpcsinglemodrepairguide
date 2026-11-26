@@ -8,7 +8,7 @@ Testing of the Windows client identified gaps between the installation state rec
 
 - Removing required mod content did not necessarily change a recorded `Normal` installation or its installed indicator.
 - Restoring complete files did not clear an `Invalid` installation in the tested restart flow.
-- An interrupted installation retained resumable-download metadata although its partial archive was absent.
+- During a controlled client restart, a verified partial archive was deleted; its resume metadata survived, and the incomplete mod was shown as installed without resuming.
 - Different records for the same installed distribution file retained conflicting publication and update information after that file was publicly available.
 - Conflicting Windows platform matches made Turkey Trial's server-join file selection depend on response order.
 
@@ -16,7 +16,7 @@ The original tests documented observable behavior. The November 26 follow-up ide
 
 ## Test environment
 
-Controlled tests used a Windows Steam client installation on 11–12 November 2026. Additional library inspection, live CurseForge metadata checks and an independent user's repair/restart test took place on 18 November. The November 11–18 test executables were not preserved. The follow-up examined a hash-verified copy of the live Steam Windows client, Steam build ID `26821536`. The static findings apply to that captured executable. The bundled SDK version and console behavior remain unverified.
+Controlled tests used a Windows Steam client installation on 11–12 November 2026. Additional library inspection, live CurseForge metadata checks and an independent user's repair/restart test took place on 18 November. The November 11–18 test executables were not preserved. The follow-up examined a hash-verified copy of the live Steam Windows client, Steam build ID `26821536`. The static findings apply to that captured executable. A controlled November 26 run on that same client binary reports ARK `98.15` and CFCore `1.47.0`. Console behavior remains unverified.
 
 The relevant layout was:
 
@@ -84,11 +84,37 @@ The game still presented that first-time installation as installed. In a separat
 
 **Expected:** resume eligibility should depend on usable partial data for the correct target file, not merely on a recorded boolean or byte ranges. If that data is missing, the client should expose a restart or cleanup action even when the record is excluded from the ordinary installed list. Matching the previous revision's files must not complete a pending update by changing its status to `Normal`.
 
-The observations do not establish when the partial archive disappeared. An early cleanup test removed an **empty** `.temp` directory; it does not prove that every partial download is deleted on every launch.
+The historical interruption test did not establish when its partial archive disappeared. An early cleanup test removed an **empty** `.temp` directory. The controlled client test below supplies a before-and-after startup capture; it does not establish that every partial download is deleted on every launch.
+
+### Controlled Windows client restart — 26 November 2026
+
+**Environment:** ARK `98.15`, Steam Windows build `26821536`, CFCore `1.47.0`. The live executable's SHA-256 matched the binary used for the client trace. The test used Reverence Premium - Early Access, project `990449`, Windows file `9414823`, with a compressed target size of `6,570,308,948` bytes.
+
+1. Interrupt the initial download after chunks 1 and 2 of 63 complete, with chunk 3 requested but not completed.
+2. With ARK closed, verify that the saved contiguous range matches the partial archive's length. Preserve a copy and verify its hash.
+3. Arm a read-only filesystem observer and launch ARK without removing or reinstalling the mod.
+4. Inspect the installed list, close ARK normally, and compare the saved entry and filesystem with the checkpoint.
+
+| Observation | Before restart | After normal shutdown |
+|---|---|---|
+| Partial archive | `209,715,200` bytes (200 MiB), hash-verified copy preserved | Absent |
+| Staging directory `.temp` | Present | Absent |
+| Saved inclusive range | `0–209715199` | Unchanged |
+| `downloadInfo.canResume` | `true` | `true` |
+| `downloadInfo.lastModified` | `2026.11.26-23.16.37` | Unchanged |
+| `status` | `Pending` | `Pending` |
+| Installed file ID | `0` | `0` |
+| Recorded installed path | Empty | Empty |
+
+The observer received deletion notifications for the archive and `.temp` at approximately **23:33:12 UTC**, then observed the archive as missing. It reported no watcher errors. The game's Installed Mods screen nevertheless displayed Reverence with an **Installed** badge. The new CFCore session log contained no Reverence install request and no completed download chunks. No `990449_*` installed folder existed after shutdown.
+
+ARK updated the entry's `dateUpdated`, but its complete `downloadInfo` values survived unchanged. This confirms a stranded persisted resume record and misleading installed presentation after loss of a previously verified client checkpoint. The observer establishes the filesystem changes around startup; it does not identify the deleting process or the exact cleanup branch. The screenshots and underlying log contain account data and are retained privately rather than published unredacted.
+
+**Acceptance checks:** retain a valid checkpoint and resume from the correct next range; if its archive has disappeared, reconcile the stale ranges and expose a restart/recovery state. An incomplete first installation should visibly remain Pending or recovery-needed rather than being represented solely as Installed.
 
 **November 26 client trace** · For an unqueued `Pending` record with no installed file ID, the handler can return on `downloadInfo.canResume=true` without checking the temporary archive. A missing archive can therefore leave the installed-state decision relying on a stale flag.
 
-**Windows client startup cleanup** · Steam build `26821536` has the same cleanup path defect as the [dedicated server](#dedicated-server). Normal startup enables retention for recent `Pending` resumable downloads. The scan derives its candidate name by trimming the staging root’s character count from the path returned by the file enumerator, without checking that the prefix matches. An empty name can pass the protection filter and resolve to a recursive delete of `.temp` itself. The Windows client trace confirms this code path. The historical PRIMATEPIX test has no before-and-after capture of the archive across startup, and the cause of its disappearance and the interrupted-update list behavior remain unverified.
+**Windows client startup cleanup** · Steam build `26821536` has the same cleanup path defect as the [dedicated server](#dedicated-server). Normal startup enables retention for recent `Pending` resumable downloads. The scan derives its candidate name by trimming the staging root’s character count from the path returned by the file enumerator, without checking that the prefix matches. An empty name can pass the protection filter and resolve to a recursive delete of `.temp` itself. The Windows client trace confirms this code path. The controlled Reverence capture above confirms archive and staging-directory deletion around client startup, but the enumerator's actual path and the deletion caller remain unobserved. Attribution of the historical PRIMATEPIX disappearance and the separate interrupted-update list behavior also remains open.
 
 For a client regression test, verify a matching partial archive and saved byte ranges before launch, then check that startup retains them through the resume decision. If the archive is missing, verify that the browser offers recovery for the affected `Pending` record.
 
