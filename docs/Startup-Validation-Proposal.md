@@ -1,6 +1,6 @@
 # C++ startup-validation proposal for ARK mod libraries
 
-18 November 2026. Companion to [ASA Mod Doctor: technical findings](ASA-Mod-Doctor-Technical-Findings.md).
+18 November 2026 · Updated 26 November 2026. Companion to [ASA Mod Doctor: technical findings](ASA-Mod-Doctor-Technical-Findings.md).
 
 This is an original reference design for Wildcard review. It is **not** a patch for `ArkAscended.exe` or `ArkAscendedServer.exe`, a DevKit mod claiming access to native startup, or a verified reconstruction of their request call sites. The application source and private game/SDK headers are not available here. The proposal requires integration by the owner of the game's mod lifecycle.
 
@@ -8,7 +8,7 @@ Files: [C++17 policy header](examples/asa_mod_startup_policy.hpp), [standalone p
 
 ## Intended sequence
 
-Run a local inspection before mounting required mod content and before destructive cleanup can discard diagnostic state. Where SDK initialization can run cleanup, the owner needs to capture the relevant persisted state earlier or supply an equivalent nondestructive inventory. Do not assume the ordinary installed-mod UI includes every stranded Pending record.
+Run a local inspection before mounting required mod content and before destructive cleanup can discard diagnostic state. In the captured Windows build, CFCore setup runs its cleanup stage before its final record-validation pass. Capture the relevant persisted state before cleanup or supply an equivalent nondestructive inventory. Do not assume the ordinary installed-mod UI includes every stranded Pending record.
 
 The first pass should not need an HTTP request. It checks actual identity, containment, complete module inventory, actual unpacked size and content fingerprints against the appropriate recorded/pinned reference. A `Pending` update remains a transaction even if the old installed revision is complete. Only a real partial archive with verified ranges is a resume candidate. A restored `Invalid` installation needs a recovery decision rather than being silently loaded.
 
@@ -56,6 +56,18 @@ void BeginClientModInspection(std::shared_ptr<IGameModAdapter> adapter)
 `InspectSnapshotOnWorker` must open safely contained paths, reject unsupported links/reparse points, build a full inventory, calculate the file/module fingerprints described in the findings report, and detect mutations before returning immutable observations. It must distinguish missing data from denied/locked/unreadable data. Expected fingerprints must identify the installed/pinned revision, not an unrelated newest public cook. For large libraries, stream file data, support cancellation/progress and avoid blocking the game thread. Revalidation is required after any long-running operation; metadata timestamps alone are insufficient.
 
 Calling `ContinueStartupThroughExistingAuthorizationAndLoadPolicy` does not authorize loading every inspected record. The game's existing policy must block incomplete/mismatched required content and independently enforce all authorization, dependency and compatibility rules. Dynamic cosmetic visibility does not establish ownership. An optional cosmetic's inspection failure need not be treated identically to a missing required map or gameplay mod.
+
+## Server-join platform-match regression
+
+Test the online join path with recorded or synthetic platform-match responses. Resolve the required client file before scheduling a replacement or removing existing content. The [Turkey Trial case](ASA-Mod-Doctor-Technical-Findings.md#5-conflicting-platform-matches-can-replace-a-current-mod-on-server-join) shows the risk of overwriting the selected file whenever another row has the same mod ID.
+
+| Input | Expected behavior |
+|---|---|
+| Same project and platform, distinct file IDs in both orders. Use the captured `[9417663, 9417662]` and its reverse. | Both orders resolve the same file if the authoritative server-to-client mapping identifies one. If it does not, both return the same explicit ambiguity and preserve the installed files and library records. |
+| Corrected Windows match for WindowsServer file `9417669` returns only `9417663`, which is already installed. | Join continues without scheduling a replacement for Turkey Trial. |
+| A different client file has a unique, supported match to the server's exact required revision, while the public browser advertises another file. | Join uses the server-required match and follows existing compatibility and authorization checks. |
+
+Assert the required file passed to the install decision and verify that file contents and library records remain intact on ambiguity. These cases require a client integration test with control of the platform-match response.
 
 ## Metadata correction is a separate transaction
 

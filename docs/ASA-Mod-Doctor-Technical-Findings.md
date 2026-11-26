@@ -1,6 +1,6 @@
 # ARK: Survival Ascended — client mod-library integrity and recovery findings
 
-Technical report for Studio Wildcard · 18 November 2026
+Technical report for Studio Wildcard · 18 November 2026 · Updated 26 November 2026
 
 ## Summary
 
@@ -10,12 +10,13 @@ Testing of the Windows client identified gaps between the installation state rec
 - Restoring complete files did not clear an `Invalid` installation in the tested restart flow.
 - An interrupted installation retained resumable-download metadata although its partial archive was absent.
 - Different records for the same installed distribution file retained conflicting publication and update information after that file was publicly available.
+- Conflicting Windows platform matches made Turkey Trial's server-join file selection depend on response order.
 
-These findings support reviewing startup integrity validation and recovery of persisted installation state. They do not establish the location or cause of a defect in ARK's internal code.
+The original tests documented observable behavior. The November 26 follow-up identifies client decisions that can produce those results and traces the Turkey Trial selection path.
 
 ## Test environment
 
-Controlled tests used a Windows Steam client installation on 11–12 November 2026. Additional library inspection, live CurseForge metadata checks and an independent user's repair/restart test took place on 18 November. Exact game executable and bundled SDK build numbers were not recorded. Platform-specific behavior outside these Windows tests remains unverified.
+Controlled tests used a Windows Steam client installation on 11–12 November 2026. Additional library inspection, live CurseForge metadata checks and an independent user's repair/restart test took place on 18 November. The November 11–18 test executables were not preserved. The follow-up examined a hash-verified copy of the live Steam Windows client, Steam build ID `26821536`. The static findings apply to that captured executable. The bundled SDK version and console behavior remain unverified.
 
 The relevant layout was:
 
@@ -44,6 +45,8 @@ The relevant layout was:
 
 **Engineering implication:** review which startup and pre-load paths perform size/module validation, rather than relying exclusively on directory existence. The observed result applies to this tested path; it does not establish that every ARK validation path omits content checks.
 
+**November 26 client trace:** CFCore library setup ends with a record-validation pass that checks recorded identity and module presence. Its unpacked-size comparison is gated by `modFileSizeValidation`, which was `0` in the sampled Steam client logs. A present module directory can therefore pass this path while a required file inside it is missing. Review the existing gate as well as the paths that perform stronger checks. A size comparison alone cannot detect same-size damage.
+
 ## 2. Restored content can remain blocked by a stale Invalid state
 
 **Observed:** removing a recorded mod folder caused the game to mark the entry `Invalid`. Returning the original intact folder and relaunching did not clear that state. Independent file verification subsequently matched the installed reference. After a verified external status reset, ARK retained the corrected state on its next launch without replacing the mod's contents.
@@ -58,6 +61,8 @@ The relevant layout was:
 **Expected:** when the original revision is present and verifies successfully, the client should offer or perform a controlled recovery of the installation state. A full replacement download should not be required solely because a previous missing-folder condition left a stale flag.
 
 The intended revision still matters: recovering valid old contents and determining whether a newer public or server-required revision exists are separate decisions.
+
+**November 26 client trace:** The setup record-validation pass skips `Invalid` and `Pending` entries. A separate fingerprint-success path can recover `Invalid` to `Normal` or `OutOfDate`, depending on the installed and latest-known file IDs. Review which startup and pre-load paths invoke that recovery for restored gameplay mods.
 
 ## 3. Interrupted installation state can outlive usable resume data
 
@@ -80,6 +85,8 @@ The game still presented that first-time installation as installed. In a separat
 **Expected:** resume eligibility should depend on usable partial data for the correct target file, not merely on a recorded boolean or byte ranges. If that data is missing, the client should expose a restart or cleanup action even when the record is excluded from the ordinary installed list. Matching the previous revision's files must not complete a pending update by changing its status to `Normal`.
 
 The observations do not establish when the partial archive disappeared. An early cleanup test removed an **empty** `.temp` directory; it does not prove that every partial download is deleted on every launch.
+
+**November 26 client trace:** For an unqueued `Pending` record with no installed file ID, the handler can return on `downloadInfo.canResume=true` without checking the temporary archive. This fits the first-time installation above. The archive's disappearance and the separate interrupted-update list behavior still need runtime traces.
 
 ## 4. Publication and update records can disagree for the same installed file
 
@@ -108,6 +115,30 @@ Fingerprint:    4178414037
 **Expected:** records describing the same distribution file should converge on its current publication state, and update status should agree with the intended verified revision. Publication state should not be treated as an immutable property captured only at installation time.
 
 **Scope:** ARK's own mod browser already displayed this mod correctly. The inconsistent persisted fields caused misleading labels in earlier versions of the external diagnostic tool. This case demonstrates a record-consistency issue, not a failed game update or an incorrect in-game ASR update warning.
+
+**November 26 client trace:** The metadata sync routine copies fresh project details, then skips the remaining reconciliation when the installed file ID equals the incoming project main file ID. This can preserve the stale installed publication state, latest-known file and `OutOfDate` flag seen above. The trace covers this sync path.
+
+## 5. Conflicting platform matches can replace a current mod on server join
+
+**Observed:** On November 25, 2026, the Steam Windows mod browser installed Turkey Trial (project `927083`) file `9417663`. Joining an affected Windows dedicated server triggered the following log, followed by successful installation of `9417662`:
+
+```text
+Mod: Turkey Trial (927083) requires upgrade/downgrade (9417663 -> 9417662)
+```
+
+The client library then recorded `9417662` as installed while the latest-known file and project main file remained `9417663`. The mod was `OutOfDate` again.
+
+**API and client evidence:** An independent `match-platform` query for Windows returned the same two Turkey Trial rows, in the same order, for both WindowsServer file IDs tested. The captured client groups the response by mod ID and overwrites the earlier row when the same mod ID occurs again. The ordinary join path carries that selected file into its installed-versus-required comparison.
+
+| Input to the selection rule | Selected Windows file |
+|---|---|
+| Pre-fix WindowsServer `9417668` or `9417669` → `[9417663, 9417662]` | `9417662` |
+| Same pre-fix rows reversed in an offline replay → `[9417662, 9417663]` | `9417663` |
+| Corrected WindowsServer `9417669` → `[9417663]` | `9417663` |
+
+The pre-fix API query was a separate probe. The original join log establishes the replacement, while the offline replay exercises the extracted selection rule using saved data. After the backend corrected the mapping, a normal join to a Windows test server on `9417669` kept the Steam client on `9417663`. The old response was not replayed inside ARK.
+
+**Expected:** Resolve the same authoritative file in either response order. If authoritative metadata cannot resolve conflicting file IDs, report the conflict and preserve the existing installation. A unique, supported server-required revision should still be honored when it differs from the public main file. [Server-join regression cases](Startup-Validation-Proposal.md#server-join-platform-match-regression)
 
 ## Diagnostic validation used
 
@@ -147,9 +178,10 @@ Two additional reports remain unconfirmed:
 2. Reconcile pending transactions with actual resume/staging data and provide recovery controls for stranded records that the installed-list UI does not expose.
 3. Update related publication/version records consistently while preserving explicit public/development/server-required revision intent.
 4. Preserve the previous complete installation until a replacement and its metadata are committed; avoid destructive cleanup while ownership of a folder or transaction is unresolved.
-5. Keep API unavailability separate from local corruption. Review whether an explicitly configured, locally verified, last-known-good server deployment can start without a fresh catalog query when all existing authorization and compatibility requirements remain satisfied.
+5. Make server-join platform matching independent of response order and retain the installed revision when the match is ambiguous.
+6. Keep API unavailability separate from local corruption. Review whether an explicitly configured, locally verified, last-known-good server deployment can start without a fresh catalog query when all existing authorization and compatibility requirements remain satisfied.
 
-The public SDK documents validation and synchronization operations, but identifying the correct integration points requires review of ARK's actual bundled implementation. No executable addresses, private function names or internal call origins are asserted here.
+The follow-up traces individual CFCore decisions in one Windows build. Review their integration in the current client, including which startup, menu and join paths invoke fingerprint validation. The dedicated-server API-outage path still needs a controlled reproduction.
 
 References: [CurseForge library and validation API](https://docs.curseforge.com/docs/game-integration/unreal/installing-mods/), [Wildcard's unpublished-mod testing workflow](https://devkit.studiowildcard.com/getting-started/testing).
 
