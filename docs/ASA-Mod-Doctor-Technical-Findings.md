@@ -86,7 +86,11 @@ The game still presented that first-time installation as installed. In a separat
 
 The observations do not establish when the partial archive disappeared. An early cleanup test removed an **empty** `.temp` directory; it does not prove that every partial download is deleted on every launch.
 
-**November 26 client trace:** For an unqueued `Pending` record with no installed file ID, the handler can return on `downloadInfo.canResume=true` without checking the temporary archive. This fits the first-time installation above. The archive's disappearance and the separate interrupted-update list behavior still need runtime traces.
+**November 26 client trace** · For an unqueued `Pending` record with no installed file ID, the handler can return on `downloadInfo.canResume=true` without checking the temporary archive. A missing archive can therefore leave the installed-state decision relying on a stale flag.
+
+**Windows client startup cleanup** · Steam build `26821536` has the same cleanup path defect as the [dedicated server](#dedicated-server). Normal startup enables retention for recent `Pending` resumable downloads. The scan derives its candidate name by trimming the staging root’s character count from the path returned by the file enumerator, without checking that the prefix matches. An empty name can pass the protection filter and resolve to a recursive delete of `.temp` itself. The Windows client trace confirms this code path. The historical PRIMATEPIX test has no before-and-after capture of the archive across startup, and the cause of its disappearance and the interrupted-update list behavior remain unverified.
+
+For a client regression test, verify a matching partial archive and saved byte ranges before launch, then check that startup retains them through the resume decision. If the archive is missing, verify that the browser offers recovery for the affected `Pending` record.
 
 ## 4. Publication and update records can disagree for the same installed file
 
