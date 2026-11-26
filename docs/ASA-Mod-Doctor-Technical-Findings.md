@@ -1,4 +1,4 @@
-# ARK: Survival Ascended — client mod-library integrity and recovery findings
+# ARK: Survival Ascended — mod-library integrity and recovery findings
 
 Technical report for Studio Wildcard · 18 November 2026 · Updated 26 November 2026
 
@@ -12,7 +12,7 @@ Testing of the Windows client identified gaps between the installation state rec
 - Different records for the same installed distribution file retained conflicting publication and update information after that file was publicly available.
 - Conflicting Windows platform matches made Turkey Trial's server-join file selection depend on response order.
 
-The original tests documented observable behavior. The November 26 follow-up identifies client decisions that can produce those results and traces the Turkey Trial selection path.
+The original tests documented observable behavior. The November 26 follow-up identifies client decisions that can produce those results and traces the Turkey Trial selection path. Dedicated-server testing also reproduced a fresh download that retained the previous archive's byte ranges in `library.json`.
 
 ## Test environment
 
@@ -139,6 +139,29 @@ The client library then recorded `9417662` as installed while the latest-known f
 The pre-fix API query was a separate probe. The original join log establishes the replacement, while the offline replay exercises the extracted selection rule using saved data. After the backend corrected the mapping, a normal join to a Windows test server on `9417669` kept the Steam client on `9417663`. The old response was not replayed inside ARK.
 
 **Expected:** Resolve the same authoritative file in either response order. If authoritative metadata cannot resolve conflicting file IDs, report the conflict and preserve the existing installation. A unique, supported server-required revision should still be honored when it differs from the public main file. [Server-join regression cases](Startup-Validation-Proposal.md#server-join-platform-match-regression)
+
+## Dedicated server
+
+### A fresh mod download can retain ranges from the previous partial archive
+
+**Test environment** · Windows dedicated server 98.23, Steam build `26918547`, CFCore `1.47.0`. The November 26 test used Reverence Premium - Early Access (project `990449`, WindowsServer file `9414826`), a 1,817,119,905-byte archive downloaded in 18 chunks.
+
+**Reproduction**
+
+1. Start an isolated server with Reverence as a required mod and no installed copy. Shut it down after chunks 1 and 2 complete and chunk 3 is requested.
+2. Confirm that `library.json` has a `Pending` record with `downloadInfo.canResume=true`, the target file ID and inclusive range `0–209715199`. The matching `.zip.tmp` should contain exactly 209,715,200 bytes.
+3. Restart with the archive in place and shut down after the first chunk completes. Recreate the matching 200 MiB checkpoint and repeat with only the temporary archive moved out of staging while the server is stopped.
+
+| Partial archive at restart | First chunk completed | Archive after shutdown | Saved inclusive range |
+|---|---|---|---|
+| Intact, 200 MiB | 1 of 18 | 104,857,600 bytes | `0–209715199` |
+| Moved out of staging | 1 of 18 | 104,857,600 bytes | `0–209715199` |
+
+Both runs logged `Starting download`, completed chunk 1 and requested chunk 2. The `Pending` record retained `canResume=true`, the same file ID and temp path, and a refreshed `lastModified`. Both recreated archives matched the first 100 MiB of the original partial byte for byte. The operator confirmed moving the archive for the second run. Independent inspection of that run began after the new archive had been created.
+
+**Server trace** · The pinned server executable logs `Starting` when the effective resume flag is clear and `Resuming` when it is set (`chunked_file_download_service_impl.cpp:345`). On the fresh path, the range scheduler clears the count in its working copy of the old ranges and schedules from byte zero. The chunk-completion log comes from `chunked_file_download_service_impl.cpp:638`. After that log in both runs, the saved `downloadInfo.downloaded` still contained the prior range. The exact persistence callback and the condition that disqualified the intact checkpoint remain unconfirmed.
+
+**Expected** · A verified 200 MiB checkpoint should resume at chunk 3. If the server must start fresh, it should clear the old ranges before recording progress for the new partial archive. After the first 100 MiB chunk, the saved inclusive range should be `0–104857599`. Test both restart cases and verify that every resumable range refers to bytes present in the current archive, including when the path and target file ID are reused.
 
 ## Diagnostic validation used
 
