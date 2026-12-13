@@ -1,0 +1,28 @@
+<Window x:Class="AsaModDoctor.ServerLibraryDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add server library" Width="740" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" FontSize="13">
+    <StackPanel Margin="18">
+        <TextBlock Text="Select a local or shared server library" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,14" />
+        <TextBlock Text="library.json" Margin="0,0,0,4" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Browse…" Padding="12,4" Margin="8,0,0,0" Click="BrowseLibrary_Click" />
+            <TextBox x:Name="LibraryPathBox" VerticalContentAlignment="Center" Padding="5" />
+        </DockPanel>
+        <TextBlock Text="Mods directory (optional)" Margin="0,14,0,4" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Browse…" Padding="12,4" Margin="8,0,0,0" Click="BrowseMods_Click" />
+            <TextBox x:Name="ModsRootBox" VerticalContentAlignment="Center" Padding="5" />
+        </DockPanel>
+        <TextBlock Text="Leave this blank for the normal layout. You can select Mods or its 83374 directory; the tool resolves either. UNC paths and mapped drives work here."
+                   TextWrapping="Wrap" Foreground="#666666" Margin="0,6,0,12" />
+        <TextBlock Text="Server sources support diagnostics in this version. Repairs remain unavailable."
+                   TextWrapping="Wrap" Margin="0,0,0,14" />
+        <TextBlock x:Name="ErrorText" Foreground="#D13438" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" IsCancel="True" Padding="16,5" Margin="0,0,8,0" />
+            <Button Content="Open library" IsDefault="True" Padding="16,5" Click="Open_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

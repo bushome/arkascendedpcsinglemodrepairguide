@@ -1,0 +1,61 @@
+<Window x:Class="AsaModDoctor.MetadataReviewDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Metadata reconciliation" Width="900" Height="800" MinWidth="680" MinHeight="470"
+        WindowStartupLocation="CenterOwner" FontSize="13">
+    <DockPanel Margin="18">
+        <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True"
+                Padding="22,6" HorizontalAlignment="Right" Margin="0,12,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock Text="{Binding ModName}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="EvidenceText" Text="These records are stored in the same library. Current CurseForge state has not been checked."
+                           TextWrapping="Wrap" Foreground="#666666" Margin="0,8,0,14" />
+                <TextBlock Text="Stored metadata findings" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Assessment.Findings}" Margin="0,5,0,14">
+                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3" /></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Candidate field changes" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <DataGrid x:Name="ChangesGrid" ItemsSource="{Binding Assessment.ProposedChanges}" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" HeadersVisibility="Column"
+                          RowHeaderWidth="0" MaxHeight="190" MinHeight="55">
+                    <DataGrid.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Margin" Value="4" /></Style></DataGrid.Resources>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="1.4*" />
+                        <DataGridTextColumn Header="Current record" Binding="{Binding Current}" Width="1*" />
+                        <DataGridTextColumn x:Name="CandidateColumn" Header="Candidate — unverified" Binding="{Binding Candidate}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="PreviewReasonText" Text="{Binding Assessment.PreviewReason}" TextWrapping="Wrap" Margin="0,9,0,14" />
+                <TextBlock x:Name="VerificationHeading" Text="Verification still required" FontWeight="SemiBold" />
+                <TextBlock x:Name="VerificationRequirementsText" Text="Confirm the intended current build for this platform, verify actual installed files against that reference, and recheck the library before a repair. A file match against cached installed metadata alone does not establish the current target."
+                           TextWrapping="Wrap" Margin="0,6,0,10" />
+                <TextBlock x:Name="FileCheckText" Text="{Binding FileCheckDescription}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                <StackPanel x:Name="LiveChecksPanel" Visibility="Collapsed" Margin="0,4,0,12">
+                    <TextBlock Text="Live public-release verification" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <TextBlock Text="CurseForge Core API key" />
+                    <PasswordBox x:Name="ApiKeyInput" Margin="0,4,0,8" Padding="4" PasswordChanged="KeyChanged" />
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button x:Name="SaveKeyButton" Content="Save key locally" Padding="10,4" Margin="0,0,8,4" Click="SaveKey_Click" />
+                        <Button x:Name="ForgetKeyButton" Content="Forget saved key" Padding="10,4" Margin="0,0,0,4" Click="ForgetKey_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="KeyStorageText" Text="Session only unless you choose Save key locally." TextWrapping="Wrap" Foreground="#666666" Margin="0,0,0,9" />
+                    <TextBlock Text="Platform" />
+                    <ComboBox x:Name="PlatformInput" Margin="0,4,0,8" SelectionChanged="PlatformChanged" />
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button x:Name="LookupButton" Content="Check public target" IsDefault="True" Padding="10,5" Click="Lookup_Click" Margin="0,0,8,4" />
+                        <Button x:Name="VerifyReferenceButton" Content="Verify against live reference" Padding="10,5" Click="VerifyReference_Click" Margin="0,0,8,4" IsEnabled="False" />
+                        <Button x:Name="CancelCheckButton" Content="Cancel check" Padding="10,5" Click="CancelCheck_Click" Margin="0,0,0,4" IsEnabled="False" />
+                    </WrapPanel>
+                    <TextBlock x:Name="LiveStatusText" Text="API metadata lookup downloads no mod archives. Reference verification reads the configured installed files."
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock x:Name="SourceText" Text="{Binding SourceDescription}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                <Button x:Name="ApplyButton" Content="Apply metadata repair…" HorizontalAlignment="Left" Padding="12,6" Margin="0,0,0,10"
+                        IsEnabled="False" Visibility="Collapsed" Click="Apply_Click" />
+                <TextBlock x:Name="RepairNoticeText" Text="Preview only until you explicitly apply a supported local repair. No mod files are downloaded or changed."
+                           TextWrapping="Wrap" FontWeight="SemiBold" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

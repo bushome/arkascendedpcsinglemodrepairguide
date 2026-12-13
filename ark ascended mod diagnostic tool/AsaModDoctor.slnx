@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AsaModDoctor.csproj" />
+  <Project Path="Tests/AsaModDoctor.RegressionTests.csproj" />
+</Solution>
