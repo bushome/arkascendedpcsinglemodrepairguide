@@ -22,7 +22,7 @@ internal static class ServerEntryRemovalTests
     {
         BackupRoot = Path.Combine(fixture.Install.ModsUserDataDir, "test-backups"),
         Checkpoint = checkpoint,
-        IsServerRunning = running ?? (() => false),
+        IsServerRunning = _ => running?.Invoke() ?? false,
     };
 
     internal static void Run(Action<string, Action<Fixture>> test)
@@ -209,5 +209,52 @@ internal static class ServerEntryRemovalTests
             Check(!remote.CanRemoveServerEntries);
             Throws<InvalidOperationException>(() => ServerEntryRemoval.Preview(ModLibrary.Load(f.Install), ModLibrary.Load(f.Install).Entries[0]));
         });
+        test("server removal scopes every process guard to the selected library and permits unrelated servers", f =>
+        {
+            var library = Missing(f);
+            var plan = ServerEntryRemoval.Preview(library, library.Entries.Single());
+            var checks = 0;
+            var unrelated = Path.Combine(library.Install.BinariesDir, "..", "OtherServer", "ArkAscendedServer.exe");
+            ServerEntryRemoval.ApplyCore(plan, true, new ServerEntryRemoval.RemovalEnvironment
+            {
+                BackupRoot = Path.Combine(f.Install.ModsUserDataDir, "test-backups"),
+                IsServerRunning = source =>
+                {
+                    Check(ReferenceEquals(source, library.Install)); checks++;
+                    return GameProcess.IsServerRunning(source, [unrelated]);
+                }
+            });
+            Check(checks == 3 && ModLibrary.Load(library.Install).Entries.Count == 0);
+        });
+        test("server removal blocks the selected executable before creating a backup", f =>
+        {
+            var library = Missing(f);
+            var plan = ServerEntryRemoval.Preview(library, library.Entries.Single());
+            var backup = Path.Combine(f.Install.ModsUserDataDir, "test-backups");
+            var selected = Path.Combine(library.Install.BinariesDir, "ArkAscendedServer.exe");
+            Throws<IOException>(() => ServerEntryRemoval.ApplyCore(plan, true, new ServerEntryRemoval.RemovalEnvironment
+            {
+                BackupRoot = backup,
+                IsServerRunning = source => GameProcess.IsServerRunning(source, [selected])
+            }));
+            Check(!Directory.Exists(backup) && File.ReadAllBytes(library.Install.LibraryJsonPath).SequenceEqual(plan.Original));
+        });
+        foreach (var boundary in new[] { "before-commit", "replaced" })
+            test($"selected server starting at {boundary} aborts or restores removal", f =>
+            {
+                var library = Missing(f);
+                var plan = ServerEntryRemoval.Preview(library, library.Entries.Single());
+                var active = new List<string?> { Path.Combine(library.Install.BinariesDir, "..", "OtherServer", "ArkAscendedServer.exe") };
+                Throws<IOException>(() => ServerEntryRemoval.ApplyCore(plan, true, new ServerEntryRemoval.RemovalEnvironment
+                {
+                    BackupRoot = Path.Combine(f.Install.ModsUserDataDir, "test-backups"),
+                    IsServerRunning = source => GameProcess.IsServerRunning(source, active),
+                    Checkpoint = stage =>
+                    {
+                        if (stage == boundary) active.Add(Path.Combine(library.Install.BinariesDir, "ArkAscendedServer.exe"));
+                    }
+                }));
+                Check(File.ReadAllBytes(library.Install.LibraryJsonPath).SequenceEqual(plan.Original));
+            });
     }
 }

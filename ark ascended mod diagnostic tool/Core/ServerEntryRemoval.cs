@@ -85,7 +85,7 @@ public static class ServerEntryRemoval
 
     internal sealed class RemovalEnvironment
     {
-        internal Func<bool> IsServerRunning { get; init; } = GameProcess.IsServerRunning;
+        internal Func<GameInstall, bool> IsServerRunning { get; init; } = GameProcess.IsServerRunning;
         internal string BackupRoot { get; init; } = AppPaths.Backups;
         internal Action<string>? Checkpoint { get; init; }
     }
@@ -97,8 +97,8 @@ public static class ServerEntryRemoval
         var source = plan.Library.Install;
         void CheckStopped()
         {
-            if (!source.IsNetwork && environment.IsServerRunning())
-                throw new IOException("An ARK server is running on this PC. Stop it before editing the server library.");
+            if (!source.IsNetwork && environment.IsServerRunning(source))
+                throw new IOException($"The ARK server for the selected library is running from {source.BinariesDir}. Stop that instance and its manager before removing the entry.");
         }
         CheckStopped();
         var current = Preview(plan.Library, plan.Entry);

@@ -90,6 +90,8 @@ Select a saved entry and click **Forget library** to remove it from the list. Se
 
 Server sources omit client cosmetics instructions. **Remove stale entry…** is available for a selected, previously installed server entry whose recorded folder is missing, including on UNC shares and mapped drives. Stop the server and its manager (including automatic restart/update jobs), then confirm the removal. Mod Doctor verifies the mod root is reachable, rejects remaining folders for that project or a remaining recorded download, backs up the exact `library.json`, rechecks for changes, and atomically removes only the selected record. It preserves other entries, unknown JSON fields, mod files, `user_info.json`, and server settings. A share must support atomic replacement; failed validation keeps recovery copies. If the mod remains configured in the manager or server settings, it may be downloaded again.
 
+For a local server library, the running-server guard matches executable paths to the binaries directory belonging to the selected library. Other server installations can stay running. The process check uses limited-information image queries, without reading server memory, and remains a best-effort check; the operator must still confirm the selected server and its manager are stopped.
+
 This action does not reset missing files to Normal and does not handle Pending/incomplete entries or existing server mod folders. Other server repairs and all FTP/FTPS/SFTP writes remain unavailable. Network client libraries remain read-only. Reading a library does not establish whether its server process is stopped; remote shutdown confirmation is supplied by the operator.
 
 ## FTP, FTPS, and SFTP

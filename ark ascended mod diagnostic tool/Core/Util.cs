@@ -1,6 +1,10 @@
 using System.IO;
 using System.Diagnostics;
 using System.Globalization;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace AsaModDoctor.Core;
 
@@ -105,19 +109,75 @@ internal static class DiskUtil
 
 internal static class GameProcess
 {
-    public static bool IsServerRunning()
+    /// <summary>Best-effort local check. Stop confirmation is still required from the operator.</summary>
+    public static bool IsServerRunning(GameInstall install) => IsServerRunning(install, ServerExecutablePaths());
+
+    internal static bool IsServerRunning(GameInstall install, IEnumerable<string?> executablePaths)
     {
-        foreach (var process in Process.GetProcesses())
+        if (!install.IsServer || install.IsNetwork) return false;
+        var selectedDirectory = NormalizeExecutablePath(install.BinariesDir);
+        foreach (var path in executablePaths)
         {
+            if (string.IsNullOrWhiteSpace(path)) continue;
             try
             {
-                if (process.ProcessName.StartsWith("ArkAscendedServer", StringComparison.OrdinalIgnoreCase)) return true;
+                var image = NormalizeExecutablePath(path);
+                var name = Path.GetFileName(image);
+                if (name.StartsWith("ArkAscendedServer", StringComparison.OrdinalIgnoreCase) &&
+                    name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(Path.GetDirectoryName(image), selectedDirectory, StringComparison.OrdinalIgnoreCase))
+                    return true;
             }
-            catch (InvalidOperationException) { /* Process exited while being inspected. */ }
-            finally { process.Dispose(); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { /* Not a usable executable path. */ }
         }
         return false;
     }
+
+    private static string NormalizeExecutablePath(string path)
+    {
+        path = path.Replace('/', '\\');
+        if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) path = @"\\" + path[8..];
+        else if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) path = path[4..];
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("An executable path must be absolute.");
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    }
+
+    private static IEnumerable<string> ServerExecutablePaths()
+    {
+        var processes = Process.GetProcesses();
+        try
+        {
+            foreach (var process in processes)
+            {
+                string? path = null;
+                try
+                {
+                    if (process.ProcessName.StartsWith("ArkAscendedServer", StringComparison.OrdinalIgnoreCase))
+                        path = ReadExecutablePath(process);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { /* Exited or inaccessible. */ }
+                if (path is not null) yield return path;
+            }
+        }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
+
+    // Limited-information access avoids the VM-read permissions required by MainModule.
+    internal static string? ReadExecutablePath(Process process)
+    {
+        using var handle = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, process.Id);
+        if (handle.IsInvalid) return null;
+        var path = new StringBuilder(32768);
+        var size = (uint)path.Capacity;
+        return QueryFullProcessImageName(handle, 0, path, ref size) ? path.ToString() : null;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder path, ref uint size);
 
     /// <summary>True if the ARK client (ArkAscended*.exe, not the dedicated server) is running.</summary>
     public static bool IsGameRunning()

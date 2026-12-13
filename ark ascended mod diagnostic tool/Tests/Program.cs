@@ -29,6 +29,7 @@ internal static class Program
             RepairTests.Run(Test);
             FinalClientTests.Run(Test);
             ServerEntryRemovalTests.Run(Test);
+            GameProcessTests.Run(Test);
             Test("stored ReadyForReview does not establish current development availability", f =>
             {
                 f.FileStatus("ReadyForReview");
