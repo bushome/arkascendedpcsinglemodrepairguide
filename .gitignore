@@ -1,0 +1,49 @@
+# Generated .NET output, packages and release binaries (publish via GitHub Releases).
+**/bin/
+**/obj/
+**/artifacts/
+*.exe
+*.dll
+*.pdb
+*.deps.json
+*.runtimeconfig.json
+*.zip
+
+# Machine-specific IDE and publish settings; portable .pubxml profiles stay tracked.
+**/.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local regression/diagnostic tooling and older publication staging copies.
+# Canonical engineering documents and examples remain under /docs/.
+/ark ascended mod diagnostic tool/Tests/
+/ark ascended mod diagnostic tool/publication/
+/ark ascended mod diagnostic tool/*.local.slnx
+
+# Test results, build diagnostics, captures and temporary files.
+**/TestResults/
+**/test-results/
+**/coverage/
+*.trx
+*.coverage
+*.coveragexml
+*.binlog
+*.log
+*.dmp
+*.dump
+*.etl
+*.nettrace
+*.tmp
+
+# Disposable Python environments and caches used by the local test suite.
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+
+# Operating-system metadata.
+.DS_Store
+Thumbs.db
+Desktop.ini

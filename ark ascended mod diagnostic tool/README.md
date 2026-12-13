@@ -138,7 +138,7 @@ Output: `bin\Release\net11.0-windows\win-x64\publish\AsaModDoctor.exe`. Normal B
 
 The single EXE extracts its bundled components to the user's temporary bundle cache on first launch. Full extraction is required for WPF's C++/CLI `DirectWriteForwarder.dll`; bundling only native libraries is insufficient. Validate the actual published EXE from a folder without loose DLLs before distributing a build.
 
-Run `./Tests/PublishSmoke.ps1 -Executable ./bin/Release/net11.0-windows/win-x64/publish/AsaModDoctor.exe` in PowerShell after publishing. It copies only the EXE into a fresh directory, uses an empty .NET lookup directory and fresh extraction cache, verifies that the main window opens and the WPF component is extracted, then closes its own test process. It launches the normal application, so saved source selections may be read as during an ordinary startup.
+Maintainers with the local test suite can run `./Tests/PublishSmoke.ps1 -Executable ./bin/Release/net11.0-windows/win-x64/publish/AsaModDoctor.exe` in PowerShell after publishing. That script is local tooling and is not included in this repository. It copies only the EXE into a fresh directory, uses an empty .NET lookup directory and fresh extraction cache, verifies that the main window opens and the WPF component is extracted, then closes its own test process. It launches the normal application, so saved source selections may be read as during an ordinary startup.
 
 Distribute the accompanying `THIRD-PARTY-NOTICES.txt` with the executable.
 
@@ -151,9 +151,11 @@ Distribute the accompanying `THIRD-PARTY-NOTICES.txt` with the executable.
 - General server/network repairs and CurseForge replacement downloads are not implemented. Remote file downloads in this version are temporary verification copies from the configured server.
 - Protocol integration tests use controlled loopback fixtures. Cross-machine LAN, internet/NAT, and provider-specific directory access still need field validation. Implicit FTPS is not supported.
 
-## Regression checks
+## Local maintainer checks
 
-The Windows regression runner uses synthetic libraries and temporary files:
+The local `Tests` directory contains the Windows regression runner, synthetic fixtures, disposable protocol servers and published-EXE startup checks. These development tools and their generated output are excluded from Git. The public `AsaModDoctor.slnx` opens the application project without requiring them.
+
+With the local suite present, run:
 
 ```
 dotnet run --project Tests/AsaModDoctor.RegressionTests.csproj -c Release
@@ -161,7 +163,7 @@ dotnet run --project Tests/AsaModDoctor.RegressionTests.csproj -c Release
 
 It covers development metadata, version notices, preference expiry, Pending entries, fingerprint mismatches, unavailable/changed scans, cancellation, and repair eligibility. It does not modify an installed game library.
 
-Protocol integration tests and the disposable server setup are documented in `Tests/TransportFixtures/README.md`.
+Protocol integration tests and the disposable server setup are documented in the local `Tests/TransportFixtures/README.md`. Maintainers can use the ignored `AsaModDoctor.local.slnx` solution to open both the application and their local regression project in Visual Studio.
 
 ## How the module fingerprint works
 
