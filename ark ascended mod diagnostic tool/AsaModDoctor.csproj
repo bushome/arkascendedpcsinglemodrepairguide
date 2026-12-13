@@ -2,35 +2,38 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>AsaModDoctor</RootNamespace>
     <AssemblyName>AsaModDoctor</AssemblyName>
 
-    <!-- Self-contained single-file publish bundles the .NET 10 Desktop Runtime.
+    <!-- Self-contained single-file publish bundles the .NET 11 Desktop Runtime.
          Normal builds without a runtime identifier can still be referenced by the test runner.
-         Output exe will be in bin/Release/net10.0-windows/win-x64/publish/ -->
+         Output exe will be in bin/Release/net11.0-windows/win-x64/publish/ -->
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
     <PublishSelfContained>true</PublishSelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- WPF's DirectWriteForwarder is C++/CLI and must be loaded from disk. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <TargetLatestRuntimePatch>true</TargetLatestRuntimePatch>
 
     <!-- Protocol libraries are versioned explicitly; package lock records transitive dependencies. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
     <!-- Bump this to match the git tag on every release (e.g. tag "v0.2.0" -> Version 0.2.0). -->
-    <Version>0.2.0</Version>
-    <AssemblyVersion>0.2.0.0</AssemblyVersion>
-    <FileVersion>0.2.0.0</FileVersion>
+    <Version>0.2.2</Version>
+    <AssemblyVersion>0.2.2.0</AssemblyVersion>
+    <FileVersion>0.2.2.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="Tests\**\*.cs" />
     <Page Remove="Tests\**\*.xaml" />
-    <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

@@ -136,13 +136,16 @@ internal static class ServerEntryRemovalTests
             var library = Missing(f);
             var plan = ServerEntryRemoval.Preview(library, library.Entries.Single());
             var concurrent = plan.Original.Concat(Encoding.UTF8.GetBytes(" ")).ToArray();
+            var replaced = false;
             Throws<IOException>(() => ServerEntryRemoval.ApplyCore(plan, true, Environment(f, phase =>
             {
                 if (phase != "before-commit") return;
                 var next = library.Install.LibraryJsonPath + ".external";
                 File.WriteAllBytes(next, concurrent);
-                File.Move(next, library.Install.LibraryJsonPath, true);
+                File.Replace(next, library.Install.LibraryJsonPath, null);
+                replaced = true;
             })));
+            Check(replaced);
             Check(File.ReadAllBytes(library.Install.LibraryJsonPath).SequenceEqual(concurrent));
         });
         test("server entry cleanup rolls back when content reappears after replacement", f =>
@@ -158,13 +161,16 @@ internal static class ServerEntryRemovalTests
             var library = Missing(f);
             var plan = ServerEntryRemoval.Preview(library, library.Entries.Single());
             var concurrent = plan.Original.Concat(Encoding.UTF8.GetBytes(" ")).ToArray();
+            var replaced = false;
             Throws<IOException>(() => ServerEntryRemoval.ApplyCore(plan, true, Environment(f, phase =>
             {
                 if (phase != "replaced") return;
                 var next = library.Install.LibraryJsonPath + ".external";
                 File.WriteAllBytes(next, concurrent);
-                File.Move(next, library.Install.LibraryJsonPath, true);
+                File.Replace(next, library.Install.LibraryJsonPath, null);
+                replaced = true;
             })));
+            Check(replaced);
             Check(File.ReadAllBytes(library.Install.LibraryJsonPath).SequenceEqual(concurrent));
         });
         test("server entry cleanup leaves the library untouched when a writer holds it", f =>

@@ -125,11 +125,14 @@ internal static class Program
                 Check(row.Health.FolderState == FolderState.NotRecorded && !row.CanCheckFiles);
                 Check(row.Facts.Single(p => p.Key == "File check").Value.Contains("No install folder is recorded"));
             });
-            Test("missing folder and missing fingerprints are distinct", f =>
+            Test("missing folder is reported independently of fingerprint metadata", f =>
             {
                 Directory.Move(f.Folder, f.Folder + "-moved");
-                Check(f.Row().Health.FolderState == FolderState.Missing);
-                Directory.Move(f.Folder + "-moved", f.Folder);
+                var row = f.Row();
+                Check(row.Health.FolderState == FolderState.Missing && !row.CanCheckFiles);
+            });
+            Test("present folder without fingerprints is unavailable rather than missing", f =>
+            {
                 f.Node["installedFile"]!["modules"] = new JsonArray();
                 var row = f.Row();
                 Check(row.Health.FolderExists && !row.CanCheckFiles && row.StatusText == "Needs attention");

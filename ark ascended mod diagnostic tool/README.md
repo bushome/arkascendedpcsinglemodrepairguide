@@ -121,18 +121,22 @@ The tool's own files go in `%LOCALAPPDATA%\AsaModDoctor\`:
 
 ## Build
 
-Needs the .NET 10 SDK (included with Visual Studio 2026). NuGet restores the pinned FluentFTP and SSH.NET transport libraries and their dependencies; `packages.lock.json` records their resolved versions. Python is used only by optional transport test fixtures.
+Needs the .NET 11 SDK. `global.json` selects stable SDK 11.0.101 or a newer servicing patch. NuGet restores the pinned FluentFTP and SSH.NET transport libraries and their dependencies; `packages.lock.json` records their resolved versions. Python is used only by optional transport test fixtures.
 
 - Visual Studio: open `AsaModDoctor.slnx` and press F5.
 - Command line: `dotnet build -c Release`
 
-Publish a self-contained Windows x64 executable with the .NET 10 **Desktop** Runtime bundled. Users do not need to install .NET separately:
+Publish a self-contained Windows x64 executable with the .NET 11 **Desktop** Runtime bundled. Users do not need to install .NET separately. In Visual Studio, use **Publish → win-x64-self-contained**, or run:
 
 ```
-dotnet publish -c Release -r win-x64 --self-contained true
+dotnet publish AsaModDoctor.csproj -c Release -p:PublishProfile=win-x64-self-contained
 ```
 
-Output: `bin\Release\net10.0-windows\win-x64\publish\AsaModDoctor.exe`
+Output: `bin\Release\net11.0-windows\win-x64\publish\AsaModDoctor.exe`. Normal Build/F5 output is for development; distribute the published executable.
+
+The single EXE extracts its bundled components to the user's temporary bundle cache on first launch. Full extraction is required for WPF's C++/CLI `DirectWriteForwarder.dll`; bundling only native libraries is insufficient. Validate the actual published EXE from a folder without loose DLLs before distributing a build.
+
+Run `./Tests/PublishSmoke.ps1 -Executable ./bin/Release/net11.0-windows/win-x64/publish/AsaModDoctor.exe` in PowerShell after publishing. It copies only the EXE into a fresh directory, uses an empty .NET lookup directory and fresh extraction cache, verifies that the main window opens and the WPF component is extracted, then closes its own test process. It launches the normal application, so saved source selections may be read as during an ordinary startup.
 
 Distribute the accompanying `THIRD-PARTY-NOTICES.txt` with the executable.
 
@@ -141,8 +145,8 @@ Distribute the accompanying `THIRD-PARTY-NOTICES.txt` with the executable.
 - PC only. Console players' mod storage can't be reached by any outside tool.
 - It can't check whether you **own** a premium mod. That needs the game's own sign-in path. The premium flag comes from the library file itself.
 - Automatic row/version notices reflect the game's stored library. Live public target lookup is explicit inside Review metadata and requires an API key; it does not rewrite those records.
-- Private-build discovery, automatic mod installation and general engine-version compatibility assessment remain unavailable. Local reconciliation Apply requires explicit confirmation and fresh verification. Server/network/protocol metadata repairs remain unavailable; an earlier live match is an observation at check time, not permanent repair authorization.
-- Recoverable server/network repairs and CurseForge replacement downloads are not implemented. Remote file downloads in this version are temporary verification copies from the configured server.
+- Private-build discovery, automatic mod installation and general engine-version compatibility assessment remain unavailable. Local reconciliation Apply requires explicit confirmation and fresh verification. Server stale-entry removal is limited to the missing-folder case described above; other server/network/protocol metadata repairs remain unavailable. An earlier live match is an observation at check time, not permanent repair authorization.
+- General server/network repairs and CurseForge replacement downloads are not implemented. Remote file downloads in this version are temporary verification copies from the configured server.
 - Protocol integration tests use controlled loopback fixtures. Cross-machine LAN, internet/NAT, and provider-specific directory access still need field validation. Implicit FTPS is not supported.
 
 ## Regression checks
