@@ -1,8 +1,0 @@
-bin/
-obj/
-.vs/
-*.user
-*.suo
-__pycache__/
-*.pyc
-ark ascended mod diagnostic tool/
