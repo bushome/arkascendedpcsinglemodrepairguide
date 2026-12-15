@@ -44,3 +44,7 @@ Works with Steam and Game Pass / Microsoft Store installs (PC only).
 
 The original step-by-step guide is in the wiki:
 https://github.com/bushome/arkascendedpcsinglemodrepairguide/wiki/Ark-Ascended-Surgical-Guide-to-fixing-singular-mods-on-PC
+
+## Standards
+
+Coding conventions and the review and testing process: [bushome/standards](https://github.com/bushome/standards).
